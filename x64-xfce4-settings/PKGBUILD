@@ -1,7 +1,7 @@
 pkgname=x64-xfce4-settings
 pkgver=1.0.0
-pkgrel=29
-pkgdesc="Configuracion oficial de X64 LIOS para escritorio Xfce 4.20 (X11 & Wayland), Kitty/Xfce4-Terminal y LightDM Slick Greeter"
+pkgrel=30
+pkgdesc="Configuracion oficial de X64 LIOS para escritorio Xfce 4.20 (Wayland & X11), Kitty/Xfce4-Terminal y SDDM Wayland"
 arch=('any')
 license=('GPL')
 install='x64-xfce4-settings.install'
@@ -9,8 +9,8 @@ depends=(
     'xfce4-session'
     'labwc'
     'xorg-xwayland'
-    'lightdm'
-    'lightdm-slick-greeter'
+    'sddm'
+    'x64-sddm-theme'
     'papirus-icon-theme'
     'noto-fonts'
     'xfce4-whiskermenu-plugin'
@@ -32,8 +32,6 @@ depends=(
 source=(
     '01-monolith.jpg'
     '07-slick-greeter-dock.jpg'
-    '60-slick-greeter.conf'
-    'slick-greeter.conf'
     '10-wlroots.conf'
     '20-xkb.conf'
     'x64-logo.png'
@@ -84,8 +82,6 @@ sha256sums=(
     'SKIP'
     'SKIP'
     'SKIP'
-    'SKIP'
-    'SKIP'
 )
 
 package() {
@@ -105,14 +101,6 @@ package() {
     install -d "${pkgdir}/etc/skel"
     install -m644 "${srcdir}/default-avatar.png" "${pkgdir}/etc/skel/.face"
     install -m644 "${srcdir}/default-avatar.png" "${pkgdir}/etc/skel/.face.icon"
-
-    # 3. Drop-in de LightDM para forzar slick-greeter (evita pantalla negra en boot)
-    install -d "${pkgdir}/etc/lightdm/lightdm.conf.d"
-    install -m644 "${srcdir}/60-slick-greeter.conf" "${pkgdir}/etc/lightdm/lightdm.conf.d/60-slick-greeter.conf"
-
-    # 4. Configuracion de Slick Greeter (fondo docking pad y tema oscuro)
-    install -d "${pkgdir}/etc/lightdm"
-    install -m644 "${srcdir}/slick-greeter.conf" "${pkgdir}/etc/lightdm/slick-greeter.conf"
 
     # 5. Forzar cursor por software y teclado español en compositores wlroots/labwc
     install -d "${pkgdir}/etc/environment.d"

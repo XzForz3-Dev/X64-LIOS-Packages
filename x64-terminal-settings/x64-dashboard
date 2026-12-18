@@ -188,12 +188,12 @@ function draw_dashboard
         set -a desktop_dms "sddm"
     end
     if type -q cinnamon-session
-        set -a desktop_names "Cinnamon (Classic Desktop)"
-        set -a desktop_dms "lightdm"
+        set -a desktop_names "Cinnamon (Classic Desktop - Wayland)"
+        set -a desktop_dms "sddm"
     end
     if type -q xfce4-session
-        set -a desktop_names "Xfce4 (Ultra Lightweight)"
-        set -a desktop_dms "lightdm"
+        set -a desktop_names "Xfce4 (Ultra Lightweight - Wayland)"
+        set -a desktop_dms "sddm"
     end
     if test (count (pacman -Qq x64-win11-settings 2>/dev/null)) -gt 0
         set -a desktop_names "Windows 11 26H2 (X64 Fluent Edition - Wayland)"
@@ -854,7 +854,7 @@ except Exception:
             echo -e "  \e[0;37m-> Uninstalling full Xfce4 suite...\e[0m"
         end
         set -l xfce_pkgs (pacman -Qq x64-xfce4-settings xfce4 xfce4-goodies xfce4-session xfce4-panel xfce4-settings xfce4-power-manager xfce4-screensaver xfce4-notifyd xfce4-taskmanager xfce4-terminal xfce4-appfinder xfwm4 xfconf exo garcon tumbler mousepad parole xfburn libxfce4ui libxfce4util thunar ristretto file-roller blueman xreader gnome-calculator gnome-disk-utility lightdm lightdm-slick-greeter lightdm-gtk-greeter pavucontrol satty wayfreeze xcape 2>/dev/null | sort -u)
-        if not contains "$target_id" "1" "3" "5" "7" "8" "9"
+        if not contains "$target_id" "1" "3" "5" "6" "7" "8" "9"
             set -a xfce_pkgs (pacman -Qq labwc 2>/dev/null)
         end
         if test (count $xfce_pkgs) -gt 0
@@ -880,7 +880,7 @@ except Exception:
         if test "$target_id" != "3"
             set -a win11_pkgs (pacman -Qq kdeconnect 2>/dev/null)
         end
-        if not contains "$target_id" "1" "3" "5" "7" "8" "9"
+        if not contains "$target_id" "1" "3" "5" "6" "7" "8" "9"
             set -a win11_pkgs (pacman -Qq labwc 2>/dev/null)
         end
         if not contains "$target_id" "1" "8"
@@ -931,20 +931,18 @@ except Exception:
     end
 
     # Purga transversal de Display Managers y paquetes satélite compartidos no requeridos por el entorno destino
-    if not contains "$target_id" "1" "3" "5" "8" "9"
+    if not contains "$target_id" "1" "3" "5" "6" "7" "8" "9"
         set -l unused_sddm (pacman -Qq sddm x64-sddm-theme 2>/dev/null | sort -u)
         if test (count $unused_sddm) -gt 0
             sudo pacman -Rcs --noconfirm $unused_sddm 2>/dev/null; or sudo pacman -Rc --noconfirm $unused_sddm 2>/dev/null
         end
         sudo bash -c 'shopt -s nullglob; rm -rf /var/lib/sddm /etc/pam.d/sddm*.pacsave*' 2>/dev/null
     end
-    if not contains "$target_id" "6" "7"
-        set -l unused_lightdm (pacman -Qq lightdm lightdm-slick-greeter lightdm-gtk-greeter 2>/dev/null | sort -u)
-        if test (count $unused_lightdm) -gt 0
-            sudo pacman -Rcs --noconfirm $unused_lightdm 2>/dev/null; or sudo pacman -Rc --noconfirm $unused_lightdm 2>/dev/null
-        end
-        sudo rm -rf /var/lib/lightdm /var/lib/lightdm-data 2>/dev/null
+    set -l unused_lightdm (pacman -Qq lightdm lightdm-slick-greeter lightdm-gtk-greeter 2>/dev/null | sort -u)
+    if test (count $unused_lightdm) -gt 0
+        sudo pacman -Rcs --noconfirm $unused_lightdm 2>/dev/null; or sudo pacman -Rc --noconfirm $unused_lightdm 2>/dev/null
     end
+    sudo rm -rf /var/lib/lightdm /var/lib/lightdm-data /etc/lightdm 2>/dev/null
     if not contains "$target_id" "1" "5" "7" "8" "9"
         set -l unused_wl_tools (pacman -Qq satty wayfreeze xcape grim slurp wtype 2>/dev/null | sort -u)
         if test (count $unused_wl_tools) -gt 0
@@ -1199,10 +1197,10 @@ function install_desktop_menu
             set target_dm "sddm"
         case 6
             set target_name "Cinnamon (X64 Classic Edition)"
-            set target_dm "lightdm"
+            set target_dm "sddm"
         case 7
             set target_name "Xfce4 (X64 Ultra-Lightweight Edition)"
-            set target_dm "lightdm"
+            set target_dm "sddm"
         case 8
             set target_name "X64 LIOS + Omarchy (Flagship Cyberpunk Shell)"
             set target_dm "sddm"
@@ -1449,10 +1447,10 @@ function install_desktop_menu
             else
                 echo -e "\n  \e[1;32m[*] Installing Official X64 LIOS Cinnamon (Full Calamares Suite)...\e[0m"
             end
-            sudo pacman -Syu --needed --noconfirm --overwrite "*" cinnamon cinnamon-translations nemo nemo-fileroller file-roller blueman xed xviewer xreader gnome-calculator gnome-disk-utility gnome-system-monitor lightdm lightdm-slick-greeter gnome-keyring gnome-terminal kitty x64-cinnamon-settings chromium
+            sudo pacman -Syu --needed --noconfirm --overwrite "*" cinnamon cinnamon-translations xorg-xwayland nemo nemo-fileroller file-roller blueman xed xviewer xreader gnome-calculator gnome-disk-utility gnome-system-monitor sddm x64-sddm-theme gnome-keyring gnome-terminal kitty x64-cinnamon-settings chromium
             test $status -eq 0; and set install_ok 1
             if test $install_ok -eq 1
-                configure_desktop_boot_mode lightdm "Cinnamon (X64 Classic Edition)"
+                configure_desktop_boot_mode sddm "Cinnamon (X64 Classic Edition)"
             end
         case 7
             if test $is_es -eq 1
@@ -1460,10 +1458,10 @@ function install_desktop_menu
             else
                 echo -e "\n  \e[1;32m[*] Installing Official X64 LIOS Xfce4 (Full Calamares Suite)...\e[0m"
             end
-            sudo pacman -Syu --needed --noconfirm --overwrite "*" xfce4 xfce4-goodies labwc xorg-xwayland lightdm lightdm-slick-greeter thunar file-roller ristretto blueman xreader gnome-calculator gnome-disk-utility network-manager-applet x64-xfce4-settings chromium
+            sudo pacman -Syu --needed --noconfirm --overwrite "*" xfce4 xfce4-goodies labwc xorg-xwayland sddm x64-sddm-theme thunar file-roller ristretto blueman xreader gnome-calculator gnome-disk-utility network-manager-applet x64-xfce4-settings chromium
             test $status -eq 0; and set install_ok 1
             if test $install_ok -eq 1
-                configure_desktop_boot_mode lightdm "Xfce4 (X64 Ultra-Lightweight Edition)"
+                configure_desktop_boot_mode sddm "Xfce4 (X64 Ultra-Lightweight Edition)"
             end
         case 8
             if test $is_es -eq 1

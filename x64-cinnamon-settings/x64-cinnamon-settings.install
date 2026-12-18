@@ -4,18 +4,46 @@ post_install() {
     gtk-update-icon-cache -f /usr/share/icons/Papirus 2>/dev/null || true
     gtk-update-icon-cache -f /usr/share/icons/Papirus-Dark 2>/dev/null || true
 
-    # Auto-desbloqueo transparente de gnome-keyring en LightDM
-    for pam_file in /etc/pam.d/lightdm /etc/pam.d/lightdm-autologin /etc/pam.d/login; do
+    # Auto-desbloqueo transparente de gnome-keyring en SDDM / login
+    for pam_file in /etc/pam.d/sddm /etc/pam.d/sddm-autologin /etc/pam.d/login; do
         if [ -f "$pam_file" ]; then
             if ! grep -q "pam_gnome_keyring.so" "$pam_file"; then
-                sed -i '/auth.*include.*system-local-login/a -auth      optional     pam_gnome_keyring.so' "$pam_file" 2>/dev/null || true
-                sed -i '/session.*include.*system-local-login/a -session   optional     pam_gnome_keyring.so auto_start' "$pam_file" 2>/dev/null || true
-                if grep -q "^password.*include.*system-local-login" "$pam_file"; then
-                    sed -i '/password.*include.*system-local-login/a -password  optional     pam_gnome_keyring.so' "$pam_file" 2>/dev/null || true
+                sed -i '/auth.*include.*system-\(local-\)\?login/a -auth      optional     pam_gnome_keyring.so' "$pam_file" 2>/dev/null || true
+                sed -i '/session.*include.*system-\(local-\)\?login/a -session   optional     pam_gnome_keyring.so auto_start' "$pam_file" 2>/dev/null || true
+                if grep -q "^password.*include.*system-\(local-\)\?login" "$pam_file"; then
+                    sed -i '/password.*include.*system-\(local-\)\?login/a -password  optional     pam_gnome_keyring.so use_authtok' "$pam_file" 2>/dev/null || true
                 fi
             fi
         fi
     done
+
+    # Migrar Display Manager heredado LightDM -> SDDM Wayland en actualizaciones OTA
+    if [ -L /etc/systemd/system/display-manager.service ] && readlink /etc/systemd/system/display-manager.service 2>/dev/null | grep -q "lightdm.service"; then
+        if [ -f /usr/lib/systemd/system/sddm.service ]; then
+            ln -sf /usr/lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service
+        fi
+    fi
+    rm -f /etc/lightdm/lightdm.conf.d/60-slick-greeter.conf /etc/lightdm/slick-greeter.conf 2>/dev/null || true
+
+    # Ocultar sesion cruda de labwc en SDDM y preseleccionar Cinnamon (Wayland) por defecto
+    if [ -f /usr/share/wayland-sessions/labwc.desktop ]; then
+        if ! grep -q "^NoDisplay=true" /usr/share/wayland-sessions/labwc.desktop 2>/dev/null; then
+            sed -i '/^NoDisplay=/d' /usr/share/wayland-sessions/labwc.desktop 2>/dev/null || true
+            echo "NoDisplay=true" >> /usr/share/wayland-sessions/labwc.desktop
+        fi
+    fi
+    primary_user=$(awk -F: '$3 >= 1000 && $3 < 60000 {print $1; exit}' /etc/passwd)
+    mkdir -p /var/lib/sddm
+    if [ -f /usr/share/wayland-sessions/cinnamon-wayland.desktop ]; then
+        cin_session="/usr/share/wayland-sessions/cinnamon-wayland.desktop"
+    else
+        cin_session="/usr/share/xsessions/cinnamon.desktop"
+    fi
+    cat << SDDM_EOF > /var/lib/sddm/state.conf
+[Last]
+User=${primary_user:-x64}
+Session=${cin_session}
+SDDM_EOF
 
     # Ocultar utilidades redundantes o de desarrollo Qt en el Menu de Aplicaciones de Cinnamon
     if [ -f /usr/share/applications/fcitx5-configtool.desktop ]; then
@@ -130,7 +158,7 @@ for path in glob.glob(sys.argv[1] + "/*.json"):
                 cat << ACC_EOF > /var/lib/AccountsService/users/"$u" 2>/dev/null || true
 [User]
 Icon=/var/lib/AccountsService/icons/${u}
-Session=cinnamon
+Session=cinnamon-wayland
 XSession=cinnamon
 ACC_EOF
             fi

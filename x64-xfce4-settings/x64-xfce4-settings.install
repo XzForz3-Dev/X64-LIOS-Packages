@@ -8,6 +8,28 @@ post_install() {
         fi
     fi
 
+    # 1.1. Migrar Display Manager heredado LightDM -> SDDM Wayland en actualizaciones OTA
+    if [ -L /etc/systemd/system/display-manager.service ] && readlink /etc/systemd/system/display-manager.service 2>/dev/null | grep -q "lightdm.service"; then
+        if [ -f /usr/lib/systemd/system/sddm.service ]; then
+            ln -sf /usr/lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service
+        fi
+    fi
+    rm -f /etc/lightdm/lightdm.conf.d/60-slick-greeter.conf /etc/lightdm/slick-greeter.conf 2>/dev/null || true
+
+    # 1.2. Preseleccionar Xfce Session (Wayland) por defecto en SDDM (X11 disponible a 1 clic)
+    primary_user=$(awk -F: '$3 >= 1000 && $3 < 60000 {print $1; exit}' /etc/passwd)
+    mkdir -p /var/lib/sddm
+    if [ -f /usr/share/wayland-sessions/xfce-wayland.desktop ]; then
+        xfce_session="/usr/share/wayland-sessions/xfce-wayland.desktop"
+    else
+        xfce_session="/usr/share/xsessions/xfce.desktop"
+    fi
+    cat << SDDM_EOF > /var/lib/sddm/state.conf
+[Last]
+User=${primary_user:-x64}
+Session=${xfce_session}
+SDDM_EOF
+
     # 2. Detectar distribución de teclado del sistema (localectl / vconsole)
     sys_layout="es"
     sys_variant="winkeys"
@@ -124,8 +146,8 @@ EOF
                 cat << ACC_EOF > /var/lib/AccountsService/users/"$u" 2>/dev/null || true
 [User]
 Icon=/var/lib/AccountsService/icons/${u}
-Session=
-XSession=
+Session=xfce-wayland
+XSession=xfce
 ACC_EOF
             fi
 
