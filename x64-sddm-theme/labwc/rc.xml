@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+    <adaptiveSync>no</adaptiveSync>
+  </core>
+  <keyboard>
+    <numlock>on</numlock>
+  </keyboard>
+  <mouse />
+  <windowRules>
+    <windowRule identifier="*">
+      <serverDecoration>no</serverDecoration>
+      <action name="Maximize" />
+    </windowRule>
+  </windowRules>
+</labwc_config>

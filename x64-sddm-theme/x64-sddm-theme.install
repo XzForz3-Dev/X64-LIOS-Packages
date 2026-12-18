@@ -1,0 +1,16 @@
+_hide_raw_labwc_session() {
+    if [ -f /usr/share/wayland-sessions/labwc.desktop ]; then
+        if ! grep -q '^NoDisplay=true' /usr/share/wayland-sessions/labwc.desktop 2>/dev/null; then
+            sed -i '/^NoDisplay=/d' /usr/share/wayland-sessions/labwc.desktop 2>/dev/null || true
+            echo "NoDisplay=true" >> /usr/share/wayland-sessions/labwc.desktop
+        fi
+    fi
+}
+
+post_install() {
+    _hide_raw_labwc_session
+}
+
+post_upgrade() {
+    _hide_raw_labwc_session
+}

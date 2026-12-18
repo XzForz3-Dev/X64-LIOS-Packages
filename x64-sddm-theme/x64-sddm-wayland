@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# X64 LIOS Universal Wayland Compositor Wrapper for SDDM Greeter
+# Eliminates Xorg ABI breakage (e.g. Xorg 26.1 ABI 28 + NVIDIA 580xx) across ALL
+# X64 LIOS SDDM desktops (KDE Plasma, Win11 26H2, Hyprland, Omarchy, Niri).
+# ==============================================================================
+set -eu
+
+xkb_layout=""
+xkb_variant=""
+xkb_model=""
+xkb_options=""
+
+# 1. Read system keyboard layout from /etc/vconsole.conf (written by localectl / Calamares)
+if [ -r /etc/vconsole.conf ]; then
+    while IFS='=' read -r k v; do
+        k="${k#"${k%%[![:space:]]*}"}"
+        case "$k" in
+            \#*|"") continue ;;
+        esac
+        v="${v%\"}"
+        v="${v#\"}"
+        v="${v%\'}"
+        v="${v#\'}"
+        case "$k" in
+            XKBLAYOUT)  xkb_layout="$v" ;;
+            XKBVARIANT) xkb_variant="$v" ;;
+            XKBMODEL)   xkb_model="$v" ;;
+            XKBOPTIONS) xkb_options="$v" ;;
+            KEYMAP)     keymap_fallback="$v" ;;
+        esac
+    done < /etc/vconsole.conf
+fi
+
+# 2. Fallback to /etc/X11/xorg.conf.d/00-keyboard.conf if XKBLAYOUT was absent
+if [ -z "$xkb_layout" ] && [ -r /etc/X11/xorg.conf.d/00-keyboard.conf ]; then
+    xkb_layout="$(awk -F'"' '/Option[[:space:]]+"XkbLayout"/ {print $4; exit}' /etc/X11/xorg.conf.d/00-keyboard.conf)"
+    [ -n "$xkb_variant" ] || xkb_variant="$(awk -F'"' '/Option[[:space:]]+"XkbVariant"/ {print $4; exit}' /etc/X11/xorg.conf.d/00-keyboard.conf)"
+    [ -n "$xkb_model" ]   || xkb_model="$(awk -F'"' '/Option[[:space:]]+"XkbModel"/ {print $4; exit}' /etc/X11/xorg.conf.d/00-keyboard.conf)"
+    [ -n "$xkb_options" ] || xkb_options="$(awk -F'"' '/Option[[:space:]]+"XkbOptions"/ {print $4; exit}' /etc/X11/xorg.conf.d/00-keyboard.conf)"
+fi
+
+# 3. Map console KEYMAP fallback if still empty
+if [ -z "$xkb_layout" ] && [ -n "${keymap_fallback:-}" ]; then
+    case "$keymap_fallback" in
+        es*)       xkb_layout="es" ;;
+        la*|latam*) xkb_layout="latam" ;;
+        br*)       xkb_layout="br" ;;
+        pt*)       xkb_layout="pt" ;;
+        fr*)       xkb_layout="fr" ;;
+        de*)       xkb_layout="de" ;;
+        it*)       xkb_layout="it" ;;
+        uk*|gb*)   xkb_layout="gb" ;;
+        us*)       xkb_layout="us" ;;
+    esac
+fi
+
+[ -n "$xkb_layout" ]  && export XKB_DEFAULT_LAYOUT="$xkb_layout"
+[ -n "$xkb_variant" ] && export XKB_DEFAULT_VARIANT="$xkb_variant"
+[ -n "$xkb_model" ]   && export XKB_DEFAULT_MODEL="$xkb_model"
+[ -n "$xkb_options" ] && export XKB_DEFAULT_OPTIONS="$xkb_options"
+
+# 4. Prevent invisible hardware cursor on NVIDIA GPUs (580xx Maxwell/Pascal & open) under wlroots
+if [ -d /sys/module/nvidia ] || [ -d /sys/module/nvidia_drm ]; then
+    export WLR_NO_HARDWARE_CURSORS=1
+fi
+
+mode="${X64_SDDM_COMPOSITOR:-auto}"
+
+# 5. Prefer kwin_wayland when available (KDE Plasma), else lightweight labwc kiosk (774 KiB)
+if [ "$mode" != "labwc" ] && [ -x /usr/bin/kwin_wayland ]; then
+    exec /usr/bin/kwin_wayland --drm --no-lockscreen --no-global-shortcuts --no-kactivities --locale1
+fi
+
+exec /usr/bin/labwc -C /usr/share/sddm/themes/x64-lios/labwc
